@@ -1,0 +1,118 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helpers
+    function isSignedIn() { return request.auth != null; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+
+    // User Model
+    function isValidUser(data) {
+      return data.keys().hasAll(['email', 'createdAt']) &&
+             data.email is string && data.email.size() <= 256 &&
+             data.createdAt == request.time &&
+             (data.get('displayName', '') is string);
+    }
+    
+    function isValidUserUpdate(data) {
+      return data.get('displayName', existing().get('displayName', '')) is string;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(userId) && isValidUser(incoming());
+      allow update: if isOwner(userId) && isValidUserUpdate(incoming()) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName']);
+    }
+
+    // Task Model
+    function isValidTaskCreate(data) {
+      return data.keys().hasAll(['userId', 'title', 'status', 'createdAt', 'updatedAt']) &&
+             data.userId == request.auth.uid &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+             data.status in ['pending', 'completed'] &&
+             (data.get('priority', 'medium') in ['low', 'medium', 'high']) &&
+             (data.get('description', '') is string) &&
+             data.createdAt == request.time &&
+             data.updatedAt == request.time;
+    }
+    
+    function isValidTaskUpdate(data) {
+       return data.userId == existing().userId &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+             data.status in ['pending', 'completed'] &&
+             (data.get('priority', 'medium') in ['low', 'medium', 'high']) &&
+             (data.get('description', '') is string) &&
+             data.createdAt == existing().createdAt &&
+             data.updatedAt == request.time;
+    }
+
+    match /tasks/{taskId} {
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(taskId) && isValidTaskCreate(incoming());
+      allow update: if isSignedIn() && isValidTaskUpdate(incoming()) && existing().userId == request.auth.uid;
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    // Note Model
+    function isValidNoteCreate(data) {
+      return data.keys().hasAll(['userId', 'title', 'content', 'createdAt', 'updatedAt']) &&
+             data.userId == request.auth.uid &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 256 &&
+             data.content is string && data.content.size() <= 1048576 &&
+             (data.get('category', '') is string && data.get('category', '').size() <= 100) &&
+             data.createdAt == request.time &&
+             data.updatedAt == request.time;
+    }
+
+    function isValidNoteUpdate(data) {
+      return data.userId == existing().userId &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 256 &&
+             data.content is string && data.content.size() <= 1048576 &&
+             (data.get('category', '') is string && data.get('category', '').size() <= 100) &&
+             data.createdAt == existing().createdAt &&
+             data.updatedAt == request.time;
+    }
+
+    match /notes/{noteId} {
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(noteId) && isValidNoteCreate(incoming());
+      allow update: if isSignedIn() && isValidNoteUpdate(incoming()) && existing().userId == request.auth.uid;
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    // Subject Model
+    function isValidSubjectCreate(data) {
+      return data.keys().hasAll(['userId', 'name', 'classesAttended', 'classesTotal', 'createdAt', 'updatedAt']) &&
+             data.userId == request.auth.uid &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 256 &&
+             data.classesAttended is number && data.classesTotal is number &&
+             data.createdAt == request.time &&
+             data.updatedAt == request.time;
+    }
+    
+    function isValidSubjectUpdate(data) {
+      return data.userId == existing().userId &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 256 &&
+             data.classesAttended is number && data.classesTotal is number &&
+             data.createdAt == existing().createdAt &&
+             data.updatedAt == request.time;
+    }
+
+    match /subjects/{subjectId} {
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(subjectId) && isValidSubjectCreate(incoming());
+      allow update: if isSignedIn() && isValidSubjectUpdate(incoming()) && existing().userId == request.auth.uid;
+      allow delete: if isSignedIn() && existing().userId == request.auth.uid;
+    }
+  }
+}

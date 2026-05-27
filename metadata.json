@@ -1,0 +1,6 @@
+{
+  "name": "StudyHub",
+  "description": "An AI-powered Student Productivity Platform featuring a Dashboard, AI Assistant, Notes Manager, Attendance Tracker, and Pomodoro Planner.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
